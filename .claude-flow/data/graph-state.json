@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "updatedAt": 1776360255079,
+  "nodeCount": 9,
+  "nodes": {
+    "mem-MEMORY-project": {
+      "id": "mem-MEMORY-project",
+      "category": "core",
+      "confidence": 0.56,
+      "accessCount": 2,
+      "createdAt": 1776360255073
+    },
+    "mem-MEMORY-user": {
+      "id": "mem-MEMORY-user",
+      "category": "core",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255073
+    },
+    "mem-MEMORY-feedback": {
+      "id": "mem-MEMORY-feedback",
+      "category": "core",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255074
+    },
+    "mem-MEMORY-reference": {
+      "id": "mem-MEMORY-reference",
+      "category": "core",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255074
+    },
+    "mem-project_ch_division----": {
+      "id": "mem-project_ch_division----",
+      "category": "project_ch_division",
+      "confidence": 0.53,
+      "accessCount": 1,
+      "createdAt": 1776360255074
+    },
+    "mem-MEMORY-bubo-support---memory-index": {
+      "id": "mem-MEMORY-bubo-support---memory-index",
+      "category": "core",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255075
+    },
+    "mem-reference_bubo_machine----": {
+      "id": "mem-reference_bubo_machine----",
+      "category": "reference_bubo_machine",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255076
+    },
+    "mem-user_julian----": {
+      "id": "mem-user_julian----",
+      "category": "user_julian",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255076
+    },
+    "mem-reference_clawbot_ollama----": {
+      "id": "mem-reference_clawbot_ollama----",
+      "category": "reference_clawbot_ollama",
+      "confidence": 0.5,
+      "accessCount": 0,
+      "createdAt": 1776360255077
+    }
+  },
+  "edges": [
+    {
+      "sourceId": "mem-MEMORY-project",
+      "targetId": "mem-MEMORY-user",
+      "type": "temporal",
+      "weight": 0.5
+    },
+    {
+      "sourceId": "mem-MEMORY-user",
+      "targetId": "mem-MEMORY-feedback",
+      "type": "temporal",
+      "weight": 0.5
+    },
+    {
+      "sourceId": "mem-MEMORY-feedback",
+      "targetId": "mem-MEMORY-reference",
+      "type": "temporal",
+      "weight": 0.5
+    }
+  ],
+  "pageRanks": {
+    "mem-MEMORY-project": 0.07348012870990936,
+    "mem-MEMORY-user": 0.13593819897226397,
+    "mem-MEMORY-feedback": 0.1890274945833032,
+    "mem-MEMORY-reference": 0.23415353418497645,
+    "mem-project_ch_division----": 0.07348012870990936,
+    "mem-MEMORY-bubo-support---memory-index": 0.07348012870990936,
+    "mem-reference_bubo_machine----": 0.07348012870990936,
+    "mem-user_julian----": 0.07348012870990936,
+    "mem-reference_clawbot_ollama----": 0.07348012870990936
+  }
+}

@@ -39,7 +39,7 @@ export default function DriverPage() {
             ['Stops', d.totalStops, 'text-slate-800'],
             ['Completed', d.completed, 'text-emerald-600'],
             ['Failed', d.failed, 'text-red-500'],
-            ['Pending', d.pending, 'text-amber-500'],
+            ['Seasonal', d.seasonalClosed, 'text-slate-500'],
             ['Miles', `${d.miles.toFixed(0)}`, 'text-slate-800'],
             ['Success', `${d.rate}%`, 'text-blue-600'],
           ] as const).map(([label, val, color]) => (
@@ -55,15 +55,15 @@ export default function DriverPage() {
       {weeksSorted.map((wk) => {
         const dayMap = weekGroups.get(wk)!;
         const days = [...dayMap.keys()].sort();
-        let wOk = 0, wFail = 0, wPend = 0, wStops = 0;
-        for (const routes of dayMap.values()) for (const r of routes) { wOk += r.completed; wFail += r.failed; wPend += r.pending; wStops += r.total_stops; }
+        let wOk = 0, wFail = 0, wStops = 0;
+        for (const routes of dayMap.values()) for (const r of routes) { wOk += r.completed; wFail += r.failed; wStops += r.total_stops; }
 
         return (
           <section key={wk} className="mb-6">
             <div className="flex items-center gap-2 mb-3">
               <span className={`w-2 h-2 rounded-full ${dotColor(wOk, wFail)}`} />
               <h3 className="text-sm font-semibold text-slate-600">Week {fmtWeekLabel(wk)}</h3>
-              <span className="text-xs text-slate-400 font-mono hidden sm:inline">{wStops} stops &middot; <span className="text-emerald-600">{wOk}</span> / <span className="text-red-500">{wFail}</span> / <span className="text-amber-500">{wPend}</span></span>
+              <span className="text-xs text-slate-400 font-mono hidden sm:inline">{wStops} stops &middot; <span className="text-emerald-600">{wOk}</span> / <span className="text-red-500">{wFail}</span></span>
             </div>
 
             {days.map((day) => {
@@ -87,7 +87,6 @@ export default function DriverPage() {
                           <div className="mt-2 flex gap-2 text-xs">
                             <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">{r.completed}</span>
                             <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-600 border border-red-200">{r.failed}</span>
-                            {r.pending > 0 && <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">{r.pending}</span>}
                           </div>
                         </Link>
                       );

@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useData, dotColor } from '@/lib/data';
+import { useData, dotColor, successRate } from '@/lib/data';
 
 export default function OverviewPage() {
   const { data, driverMap } = useData();
   const sorted = [...driverMap.values()].sort((a, b) => b.totalStops - a.totalStops);
 
   const tot = data.totals;
-  const rate = tot.stops > 0 ? Math.round((tot.completed / tot.stops) * 100) : 0;
+  const seasonal = tot.seasonal_closed || 0;
+  const rate = successRate(tot.completed, tot.stops, seasonal);
 
   return (
     <>
@@ -26,7 +27,7 @@ export default function OverviewPage() {
           ['Stops', tot.stops, 'text-slate-800'],
           ['Completed', tot.completed, 'text-emerald-600'],
           ['Failed', tot.failed, 'text-red-500'],
-          ['Pending', tot.pending, 'text-amber-500'],
+          ['Seasonal', seasonal, 'text-slate-500'],
           ['Success rate', `${rate}%`, 'text-blue-600'],
         ] as const).map(([label, val, color]) => (
           <div key={label} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
@@ -62,10 +63,12 @@ export default function OverviewPage() {
                   <div className="text-[11px] text-slate-400 uppercase">success</div>
                 </div>
               </div>
-              <div className="flex gap-2 text-xs mb-3">
+              <div className="flex gap-2 text-xs mb-3 flex-wrap">
                 <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">{d.completed} ok</span>
                 <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-red-600 border border-red-200">{d.failed} fail</span>
-                <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">{d.pending} pend</span>
+                {d.seasonalClosed > 0 && (
+                  <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">{d.seasonalClosed} seasonal</span>
+                )}
               </div>
               <div className="text-xs text-slate-400 font-mono">
                 {d.miles.toFixed(0)} mi &middot; {dates.length} active days &middot; {dates[0]} &rarr; {dates[dates.length - 1]}

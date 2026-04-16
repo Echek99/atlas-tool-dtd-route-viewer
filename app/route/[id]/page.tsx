@@ -37,7 +37,6 @@ export default function RoutePage() {
           <span><span className="text-slate-400">Duration</span> <b className="text-slate-700">{r.duration_human}</b></span>
           <span className="text-emerald-600 font-medium">{r.completed} completed</span>
           <span className="text-red-500 font-medium">{r.failed} failed</span>
-          <span className="text-amber-500 font-medium">{r.pending} pending</span>
         </div>
       </div>
 

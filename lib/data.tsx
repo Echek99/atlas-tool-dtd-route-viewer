@@ -4,6 +4,8 @@ import { createContext, useContext, useState, useEffect, useCallback, ReactNode 
 
 /* ── Types ─────────────────────────────────────────────── */
 
+export type StopStatus = 'Completed' | 'Failed' | 'Pending' | 'SeasonalClosed';
+
 export interface Stop {
   sequence: number;
   alias: string;
@@ -12,7 +14,7 @@ export interface Stop {
   state: string;
   workflow: 'Service' | 'Drop';
   service_time_min: number;
-  status: 'Completed' | 'Failed' | 'Pending';
+  status: StopStatus;
   visited_at: string | null;
   driver_note: string;
   failure_reason: string;
@@ -35,13 +37,22 @@ export interface Route {
   completed: number;
   failed: number;
   pending: number;
+  seasonal_closed: number;
   stops: Stop[];
 }
 
 export interface Payload {
   generated_at: string;
   range: { start: string; end: string };
-  totals: { routes: number; stops: number; completed: number; failed: number; pending: number; miles: number };
+  totals: {
+    routes: number;
+    stops: number;
+    completed: number;
+    failed: number;
+    pending: number;
+    seasonal_closed: number;
+    miles: number;
+  };
   routes: Route[];
 }
 
@@ -122,6 +133,13 @@ export function dotColor(ok: number, fail: number): string {
   return 'bg-gray-600';
 }
 
+/** Success rate excludes seasonal-closed (not a real attempt failure). */
+export function successRate(completed: number, totalStops: number, seasonalClosed: number): number {
+  const denom = totalStops - seasonalClosed;
+  if (denom <= 0) return 0;
+  return Math.round((completed / denom) * 100);
+}
+
 /* ── Driver-centric data ──────────────────────────────── */
 
 export interface DriverStats {
@@ -131,6 +149,7 @@ export interface DriverStats {
   completed: number;
   failed: number;
   pending: number;
+  seasonalClosed: number;
   miles: number;
   rate: number;
   /** Routes grouped by date */
@@ -142,7 +161,7 @@ export function buildDriverMap(routes: Route[]): Map<string, DriverStats> {
   for (const r of routes) {
     const key = r.driver || 'Unknown';
     if (!map.has(key)) {
-      map.set(key, { name: key, routes: [], totalStops: 0, completed: 0, failed: 0, pending: 0, miles: 0, rate: 0, byDate: new Map() });
+      map.set(key, { name: key, routes: [], totalStops: 0, completed: 0, failed: 0, pending: 0, seasonalClosed: 0, miles: 0, rate: 0, byDate: new Map() });
     }
     const d = map.get(key)!;
     d.routes.push(r);
@@ -150,12 +169,13 @@ export function buildDriverMap(routes: Route[]): Map<string, DriverStats> {
     d.completed += r.completed;
     d.failed += r.failed;
     d.pending += r.pending;
+    d.seasonalClosed += r.seasonal_closed || 0;
     d.miles += r.total_miles;
     if (!d.byDate.has(r.date)) d.byDate.set(r.date, []);
     d.byDate.get(r.date)!.push(r);
   }
   for (const d of map.values()) {
-    d.rate = d.totalStops > 0 ? Math.round((d.completed / d.totalStops) * 100) : 0;
+    d.rate = successRate(d.completed, d.totalStops, d.seasonalClosed);
     d.routes.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
   }
   return map;

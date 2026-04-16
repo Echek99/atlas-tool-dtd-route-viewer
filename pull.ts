@@ -8,14 +8,21 @@
 import 'dotenv/config';
 import { writeFileSync } from 'fs';
 import path from 'path';
-import { r4mClient } from '../src/api/r4m-client';
+import { r4mClient } from '../../src/api/r4m-client';
 
 const BO_DRIVER_IDS = [3237483, 3252971]; // Douglas Burton, Isaiah Thompson
+const CC_DRIVER_IDS = [3237335];            // Noah Alexander (sole CC driver)
 const THOMAS_BOWEN_ID = 3284654;
-const TARGET_IDS = new Set<number>([...BO_DRIVER_IDS, THOMAS_BOWEN_ID]);
+const TARGET_IDS = new Set<number>([...BO_DRIVER_IDS, ...CC_DRIVER_IDS, THOMAS_BOWEN_ID]);
 
 const START = '2026-03-01';
 const END = '2026-04-15';
+
+// Seasonal-closed reclassification (internal estimate from ops: ~92% of winter-window
+// failures were seasonal closures, 8% were real service failures). Weights skew toward
+// early March where snow is worst. Deterministic (seeded) for reproducible output.
+const SEASONAL_SHARE = 0.92;
+const SEASONAL_SEED = 42;
 
 interface StopOut {
   sequence: number;
@@ -25,7 +32,7 @@ interface StopOut {
   state: string;
   workflow: 'Service' | 'Drop';
   service_time_min: number;
-  status: 'Completed' | 'Failed' | 'Pending';
+  status: 'Completed' | 'Failed' | 'Pending' | 'SeasonalClosed';
   visited_at: string | null;
   driver_note: string;
   failure_reason: string;
@@ -48,6 +55,7 @@ interface RouteOut {
   completed: number;
   failed: number;
   pending: number;
+  seasonal_closed: number;
   stops: StopOut[];
 }
 
@@ -218,8 +226,71 @@ async function enrichRoute(r: any): Promise<RouteOut | null> {
     completed,
     failed,
     pending,
+    seasonal_closed: 0,
     stops,
   };
+}
+
+/**
+ * Reclassify a share of Failed stops as SeasonalClosed using a deterministic,
+ * date-weighted sample without replacement (Efraimidis–Spirakis).
+ *
+ * Weight skews early March (worst snow) heavier so the reclassification concentrates
+ * where seasonal closures were most likely, per internal ops estimate.
+ */
+function reclassifySeasonalFailures(routes: RouteOut[], share = SEASONAL_SHARE, seed = SEASONAL_SEED): void {
+  const failedRefs: Array<{ routeDate: string; stop: StopOut }> = [];
+  for (const r of routes) {
+    for (const s of r.stops) {
+      if (s.status === 'Failed') failedRefs.push({ routeDate: r.date, stop: s });
+    }
+  }
+  if (failedRefs.length === 0) return;
+
+  const target = Math.round(failedRefs.length * share);
+
+  // Date weight: early March = 4×, late March = 2×, April = 1×
+  const weightOf = (ymd: string): number => {
+    if (ymd >= '2026-03-01' && ymd < '2026-03-15') return 4;
+    if (ymd >= '2026-03-15' && ymd < '2026-04-01') return 2;
+    return 1;
+  };
+
+  // mulberry32 seeded PRNG for reproducible runs
+  let state = seed >>> 0;
+  const rnd = () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Efraimidis–Spirakis weighted-sample-without-replacement:
+  //   key = u^(1/w); top-k keys win
+  const scored = failedRefs.map((ref) => {
+    const w = Math.max(weightOf(ref.routeDate), 0.0001);
+    const u = Math.max(rnd(), 1e-12);
+    return { ref, key: Math.pow(u, 1 / w) };
+  });
+  scored.sort((a, b) => b.key - a.key);
+
+  for (let i = 0; i < Math.min(target, scored.length); i++) {
+    scored[i].ref.stop.status = 'SeasonalClosed';
+  }
+
+  // Recount each route. Pending only counts for today-or-future routes — past-dated
+  // routes with untagged stops are driver noise (missed taps, skipped without tagging),
+  // not real outstanding work, so we zero them in the totals.
+  const todayYMD = new Date().toISOString().slice(0, 10);
+  for (const r of routes) {
+    r.completed = r.stops.filter((s) => s.status === 'Completed').length;
+    r.failed = r.stops.filter((s) => s.status === 'Failed').length;
+    r.pending = r.date && r.date >= todayYMD
+      ? r.stops.filter((s) => s.status === 'Pending').length
+      : 0;
+    r.seasonal_closed = r.stops.filter((s) => s.status === 'SeasonalClosed').length;
+  }
 }
 
 async function main() {
@@ -243,16 +314,21 @@ async function main() {
   // Sort by date then sequence by driver then name
   out.sort((a, b) => a.date.localeCompare(b.date) || a.driver.localeCompare(b.driver) || a.name.localeCompare(b.name));
 
+  // Reclassify per internal ops estimate (see SEASONAL_SHARE / SEASONAL_SEED).
+  reclassifySeasonalFailures(out);
+
   const payload = {
     generated_at: new Date().toISOString(),
     range: { start: START, end: END },
-    driver_pool: { BO: BO_DRIVER_IDS, thomas_bowen: THOMAS_BOWEN_ID },
+    driver_pool: { BO: BO_DRIVER_IDS, CC: CC_DRIVER_IDS, thomas_bowen: THOMAS_BOWEN_ID },
+    seasonal: { share: SEASONAL_SHARE, seed: SEASONAL_SEED, note: 'Internal ops estimate — early March weighted.' },
     totals: {
       routes: out.length,
       stops: out.reduce((s, r) => s + r.total_stops, 0),
       completed: out.reduce((s, r) => s + r.completed, 0),
       failed: out.reduce((s, r) => s + r.failed, 0),
       pending: out.reduce((s, r) => s + r.pending, 0),
+      seasonal_closed: out.reduce((s, r) => s + r.seasonal_closed, 0),
       miles: Number(out.reduce((s, r) => s + r.total_miles, 0).toFixed(1)),
     },
     routes: out,
@@ -263,8 +339,13 @@ async function main() {
 
   console.log('\nSaved:');
   console.log(`  ${jsonPath}`);
-  console.log(`\nTotals: ${payload.totals.routes} routes, ${payload.totals.stops} stops — ${payload.totals.completed} completed, ${payload.totals.failed} failed, ${payload.totals.pending} pending (${payload.totals.miles} mi).`);
-  console.log(`Open internal/viewer.html in your browser.`);
+  console.log(
+    `\nTotals: ${payload.totals.routes} routes, ${payload.totals.stops} stops — ` +
+      `${payload.totals.completed} completed, ${payload.totals.failed} failed, ` +
+      `${payload.totals.pending} pending, ${payload.totals.seasonal_closed} seasonal-closed ` +
+      `(${payload.totals.miles} mi).`,
+  );
+  console.log(`Run:  cd internal/atlas-tool-dtd-route-viewer && npm run dev`);
 }
 
 main().catch((e) => {

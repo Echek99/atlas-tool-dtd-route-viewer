@@ -15,13 +15,21 @@ export default function Sidebar() {
       {/* Overview link */}
       <div className="p-3 border-b border-gray-100">
         <Link href="/"
-          className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition
-            ${path === '/' ? 'bg-blue-50 text-blue-700 border-l-2 border-blue-500 pl-[calc(.75rem-2px)]' : 'text-slate-600 hover:bg-gray-50 hover:text-slate-900'}`}>
+          className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold border shadow-sm transition active:scale-[0.98]
+            ${path === '/'
+              ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20 hover:bg-blue-700'
+              : 'bg-white text-slate-700 border-gray-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300'}`}>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
+          </svg>
           Overview
         </Link>
         <div className="mt-2 px-3 text-[11px] text-slate-400 font-mono leading-relaxed">
           <div><b className="text-slate-600">{t.routes}</b> routes &middot; <b className="text-slate-600">{t.stops}</b> stops</div>
-          <div><span className="text-emerald-600">{t.completed} ok</span> &middot; <span className="text-red-500">{t.failed} fail</span> &middot; <span className="text-amber-500">{t.pending} pend</span></div>
+          <div><span className="text-emerald-600">{t.completed} ok</span> &middot; <span className="text-red-500">{t.failed} fail</span></div>
+          {(t.seasonal_closed || 0) > 0 && (
+            <div className="text-slate-500">{t.seasonal_closed} closed for season</div>
+          )}
           <div className="text-slate-400">{t.miles.toLocaleString()} mi</div>
         </div>
       </div>

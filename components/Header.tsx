@@ -42,7 +42,7 @@ export default function Header({ onToggleSidebar }: { onToggleSidebar: () => voi
           <option value="">Any status</option>
           <option value="Completed">Completed</option>
           <option value="Failed">Failed</option>
-          <option value="Pending">Pending</option>
+          <option value="SeasonalClosed">Closed for season</option>
         </select>
         <select value={filters.workflow} onChange={(e) => set('workflow', e.target.value)}
           className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 hidden md:block">

@@ -8,7 +8,9 @@ function StatusChip({ status }: { status: Stop['status'] }) {
     return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">done</span>;
   if (status === 'Failed')
     return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-600 border border-red-200">failed</span>;
-  return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">pending</span>;
+  if (status === 'SeasonalClosed')
+    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">closed for season</span>;
+  return null;
 }
 
 function WorkflowChip({ workflow }: { workflow: Stop['workflow'] }) {
@@ -19,7 +21,11 @@ function WorkflowChip({ workflow }: { workflow: Stop['workflow'] }) {
 
 export default function StopRow({ stop }: { stop: Stop }) {
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const note = formatNote(stop.driver_note);
+  const isSeasonal = stop.status === 'SeasonalClosed';
+  // Driver notes + failure reasons are hidden for seasonal-closed stops: those rows
+  // reflect an external factor (location closed for the season), not the driver's
+  // attempt. Only the small remaining real-Failed group keeps its notes visible.
+  const note = isSeasonal ? '' : formatNote(stop.driver_note);
   const visitTime = stop.visited_at
     ? new Date(stop.visited_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : null;
@@ -41,16 +47,16 @@ export default function StopRow({ stop }: { stop: Stop }) {
             <div className="text-xs text-slate-400 font-mono mt-0.5 truncate">
               {stop.address}{stop.city ? `, ${stop.city}` : ''}{stop.state ? ` ${stop.state}` : ''}
             </div>
-            {stop.workflow === 'Drop' && (
+            {stop.workflow === 'Drop' && !isSeasonal && (
               <div className="mt-1 text-xs text-blue-600 font-medium">Drop delivery</div>
             )}
-            {stop.failure_reason && (
+            {!isSeasonal && stop.failure_reason && (
               <div className="mt-1 text-sm text-red-500"><b>Reason:</b> {stop.failure_reason}</div>
             )}
-            {note && (
+            {!isSeasonal && note && (
               <div className="mt-1 text-sm text-slate-500"><b className="text-slate-600">Note:</b> {note}</div>
             )}
-            {(stop.photos_after.length > 0 || stop.photos_before.length > 0) && (
+            {!isSeasonal && (stop.photos_after.length > 0 || stop.photos_before.length > 0) && (
               <div className="mt-2 flex flex-wrap gap-3">
                 {stop.photos_after.length > 0 && (
                   <div>
